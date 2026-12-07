@@ -11,7 +11,7 @@ pipeline {
             }
             steps {
                 dir('bugtracker-backend') {
-                    sh 'GOCACHE="$WORKSPACE/.cache/go-build" go test -v ./...'
+                    sh 'GOCACHE="$WORKSPACE/.cache/go-build" GOPATH="$WORKSPACE/.cache/go" go test -v ./...'
                 }
             }
         }
