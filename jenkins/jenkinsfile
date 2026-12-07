@@ -27,6 +27,7 @@ pipeline {
                     sh '''
                         npm ci
                         npm test
+                    '''
                 }
             }
         }
