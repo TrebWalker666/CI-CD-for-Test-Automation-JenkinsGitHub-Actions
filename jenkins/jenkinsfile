@@ -85,7 +85,7 @@ pipeline {
         stage('API Tests') {
             agent {
                 docker {
-                    image 'mcr.microsoft.com/playwright:v1.50.0-jammy'
+                    image 'node:20-alpine'
                     reuseNode true
                     args '-u 0 --network=host'
                 }
@@ -101,12 +101,11 @@ pipeline {
             }
             post {
                 always {
-                    junit testResults: 'tests-api/test-results/results.xml', allowEmptyResults: true
+                    junit 'tests-api/test-results/results.xml'
                     publishHTML(target: [
                         reportDir: 'tests-api/playwright-report',
                         reportFiles: 'index.html',
-                        reportName: 'API Playwright Report',
-                        allowMissing: true
+                        reportName: 'Playwright API Test Report'
                     ])
                 }
             }
