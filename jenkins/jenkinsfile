@@ -14,14 +14,11 @@ pipeline {
                     steps {
                         dir('bugtracker-backend') {
                             sh '''
-                                export GOCACHE="$WORKSPACE/.cache/go-build"
-                                export GOPATH="$WORKSPACE/.cache/go"
+                                export GOCACHE="$WORKSPACE_TMP/go-build"
+                                export GOPATH="$WORKSPACE_TMP/go"
                                 export PATH="$GOPATH/bin:$PATH"
-                                go install github.com/jstemmer/go-junit-report/v2@latest
-                                go test -v ./... 2>&1 | go-junit-report -set-exit-code > test-results.xml
-
-                                # Generate test coverage report
-                                go test -coverprofile=coverage.out -covermode=atomic ./...
+                                go install github.com/jstemmer/go-junit-report/v2@v2.1.0
+                                go test -v -coverprofile=coverage.out -covermode=atomic ./... 2>&1 | go-junit-report -set-exit-code > test-results.xml
                                 go tool cover -html=coverage.out -o coverage.html
 
                                 mkdir -p reports
@@ -50,7 +47,7 @@ pipeline {
                     steps {
                         dir('bugtracker-frontend') {
                             sh '''
-                                npm ci --cache "$WORKSPACE/.npm" --prefer-offline
+                                npm ci --cache "$WORKSPACE_TMP/npm-cache" --prefer-offline
                                 npm test
                                 mkdir -p reports
                                 mv coverage reports/
@@ -81,7 +78,37 @@ pipeline {
                 }
             }
             steps {
-                sh 'docker compose up --build -d'
+                sh 'COMPOSE_BAKE=true docker compose up --build -d'
+            }
+        }
+
+        stage('API Tests') {
+            agent {
+                docker {
+                    image 'mcr.microsoft.com/playwright:v1.50.0-jammy'
+                    reuseNode true
+                    args '-u 0 --network=host'
+                }
+            }
+            steps {
+                dir('tests-api') {
+                    sh '''
+                        npm ci --cache "$WORKSPACE_TMP/api-npm-cache" --prefer-offline
+                        npx wait-port -t 30000 http://localhost:8080/api/health
+                        npx playwright test
+                    '''
+                }
+            }
+            post {
+                always {
+                    junit testResults: 'tests-api/test-results/results.xml', allowEmptyResults: true
+                    publishHTML(target: [
+                        reportDir: 'tests-api/playwright-report',
+                        reportFiles: 'index.html',
+                        reportName: 'API Playwright Report',
+                        allowMissing: true
+                    ])
+                }
             }
         }
     }
