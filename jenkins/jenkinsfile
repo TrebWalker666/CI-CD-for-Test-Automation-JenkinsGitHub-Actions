@@ -2,70 +2,72 @@ pipeline {
     agent any
 
     stages {
-        stage('Unit Tests - Backend') {
-            agent {
-                docker {
-                    image 'snakee/golang-junit:1.21'
-                    reuseNode true
-                }
-            }
-            steps {
-                dir('bugtracker-backend') {
-                    sh '''
-                        export GOCACHE="$WORKSPACE/.cache/go-build"
-                        export GOPATH="$WORKSPACE/.cache/go"
-                        export PATH="$GOPATH/bin:$PATH"
-                        go install github.com/jstemmer/go-junit-report/v2@latest
-                        go test -v ./... 2>&1 | go-junit-report -set-exit-code > test-results.xml
+        stage('Execute Unit Tests') {
+            parallel {
+                stage('Backend Tests') {
+                    agent {
+                        docker {
+                            image 'snakee/golang-junit:1.21'
+                            reuseNode true
+                        }
+                    }
+                    steps {
+                        dir('bugtracker-backend') {
+                            sh '''
+                                export GOCACHE="$WORKSPACE/.cache/go-build"
+                                export GOPATH="$WORKSPACE/.cache/go"
+                                export PATH="$GOPATH/bin:$PATH"
+                                go install github.com/jstemmer/go-junit-report/v2@latest
+                                go test -v ./... 2>&1 | go-junit-report -set-exit-code > test-results.xml
 
-                        # Generate test coverage report
-                        go test -coverprofile=coverage.out -covermode=atomic ./...
-                        go tool cover -html=coverage.out -o coverage.html
+                                # Generate test coverage report
+                                go test -coverprofile=coverage.out -covermode=atomic ./...
+                                go tool cover -html=coverage.out -o coverage.html
 
-                        mkdir -p reports
-                        mv coverage.html reports/
-                    '''
-                    
+                                mkdir -p reports
+                                mv coverage.html reports/
+                            '''
+                        }
+                    }
+                    post {
+                        always {
+                            junit 'bugtracker-backend/test-results.xml'
+                            publishHTML(target: [
+                                reportDir: 'bugtracker-backend/reports',
+                                reportFiles: 'coverage.html',
+                                reportName: 'Backend Coverage Report'
+                            ])
+                        }
+                    }
                 }
-            }
-            post {
-                always {
-                    junit 'bugtracker-backend/test-results.xml'
-                    publishHTML(target: [
-                        reportDir: 'bugtracker-backend/reports',
-                        reportFiles: 'coverage.html',
-                        reportName: 'Backend Coverage Report'
-                    ])
-                    
-                }
-            }
-        }
-        stage('Unit Tests - Frontend') {
-            agent {
-                docker {
-                    image 'node:20-alpine'
-                    reuseNode true
-                }
-            }
-            steps {
-                dir('bugtracker-frontend') {
-                    sh '''
-                        npm ci --cache "$WORKSPACE/.npm" --prefer-offline
-                        npm test
-                        mkdir -p reports
-                        mv coverage reports/
-                    '''
-                }
-            }
-            post {
-                always {
-                    archiveArtifacts artifacts: 'bugtracker-frontend/test-results.xml', fingerprint: true
-                    junit 'bugtracker-frontend/test-results.xml'
-                    publishHTML(target: [
-                        reportDir: 'bugtracker-frontend/reports/coverage',
-                        reportFiles: 'index.html',
-                        reportName: 'Frontend Coverage Report'
-                    ])
+                stage('Frontend Tests') {
+                    agent {
+                        docker {
+                            image 'node:20-alpine'
+                            reuseNode true
+                        }
+                    }
+                    steps {
+                        dir('bugtracker-frontend') {
+                            sh '''
+                                npm ci --cache "$WORKSPACE/.npm" --prefer-offline
+                                npm test
+                                mkdir -p reports
+                                mv coverage reports/
+                            '''
+                        }
+                    }
+                    post {
+                        always {
+                            archiveArtifacts artifacts: 'bugtracker-frontend/test-results.xml', fingerprint: true
+                            junit 'bugtracker-frontend/test-results.xml'
+                            publishHTML(target: [
+                                reportDir: 'bugtracker-frontend/reports/coverage',
+                                reportFiles: 'index.html',
+                                reportName: 'Frontend Coverage Report'
+                            ])
+                        }
+                    }
                 }
             }
         }
