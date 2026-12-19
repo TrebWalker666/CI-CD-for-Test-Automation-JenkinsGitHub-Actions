@@ -43,7 +43,7 @@ jobs:
           cat coverage.txt >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
 
-          go test -v ./... 2>&1 | go-junit-report > test-results.xml
+          go test -v ./... 2>&1 | go-junit-report -set-exit-code > test-results.xml
 
       - name: Publish backend test results
         uses: dorny/test-reporter@v1
@@ -129,10 +129,30 @@ jobs:
       - name: Launch Application
         run: |
           docker compose up --build -d
-          npx wait-port http://localhost:8080/api/health -t 30000
+          npx --yes wait-port http://localhost:8080/api/health -t 30000
 
       - name: Run API Tests
         working-directory: ./tests-api
         run: |
           npm ci
           npx playwright test
+
+      - name: Shut Down Application
+        if: always()
+        run: docker compose down
+
+      - name: Upload API Test Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-test-results
+          path: ./tests-api/test-results/
+          retention-days: 30
+
+      - name: Upload API Test Playwright Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-playwright-report
+          path: ./tests-api/playwright-report
+          retention-days: 30
