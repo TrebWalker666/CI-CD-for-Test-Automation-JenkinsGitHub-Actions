@@ -43,7 +43,7 @@ export default function () {
 
 export function handleSummary(data) {
   return {
-    "perf-results.html": htmlReport(data),
+    "tests-perf/perf-results.html": htmlReport(data),
     stdout: textSummary(data, { indent: " ", enableColors: true }),
   };
 }
