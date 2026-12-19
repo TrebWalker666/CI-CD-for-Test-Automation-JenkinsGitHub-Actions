@@ -12,6 +12,9 @@ on:
 jobs:
   unit-tests-backend:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
     outputs:
       coverage: ${{ steps.coverage.outputs.report }}
 
@@ -55,6 +58,9 @@ jobs:
 
   unit-tests-frontend:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
     outputs:
       coverage: ${{ steps.coverage.outputs.report }}
     steps:
@@ -121,6 +127,9 @@ jobs:
   api-tests:
     needs: [unit-tests-backend, unit-tests-frontend]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
 
     steps:
       - name: Checkout repository
@@ -156,3 +165,11 @@ jobs:
           name: api-playwright-report
           path: ./tests-api/playwright-report
           retention-days: 30
+
+      - name: Publish API Test Results
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: API Tests Report
+          path: ./tests-api/test-results/*.xml
+          reporter: jest-junit
